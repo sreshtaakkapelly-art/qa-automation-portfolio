@@ -1,0 +1,31 @@
+{
+  "name": "banking-framework-portfolio",
+  "version": "1.0.0",
+  "description": "Portfolio Project 1: Banking Test Automation Framework using QA Playground Bank App",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:parallel": "playwright test --workers=4",
+    "test:login": "playwright test tests/e2e/login.spec.ts",
+    "test:transfer": "playwright test tests/e2e/transfer.spec.ts",
+    "test:history": "playwright test tests/e2e/transaction-history.spec.ts",
+    "test:api": "playwright test tests/api/",
+    "test:ci": "playwright test --reporter=html,allure-playwright",
+    "report:html": "playwright show-report",
+    "report:allure": "allure generate allure-results --clean -o allure-report && allure open allure-report",
+    "lint": "eslint . --ext .ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0",
+    "allure-playwright": "^3.0.0",
+    "allure-commandline": "^2.29.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0",
+    "eslint": "^8.57.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "@typescript-eslint/eslint-plugin": "^7.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.0"
+  }
+}

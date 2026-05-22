@@ -1,0 +1,186 @@
+name: 🏦 Banking Framework — CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Run nightly at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      browser:
+        description: 'Browser to test'
+        required: false
+        default: 'chromium'
+        type: choice
+        options: [chromium, firefox, webkit, all]
+
+env:
+  BASE_URL:          ${{ secrets.BASE_URL }}
+  API_URL:           ${{ secrets.API_URL }}
+  USER_EMAIL:        ${{ secrets.USER_EMAIL }}
+  USER_PASSWORD:     ${{ secrets.USER_PASSWORD }}
+  ADMIN_EMAIL:       ${{ secrets.ADMIN_EMAIL }}
+  ADMIN_PASSWORD:    ${{ secrets.ADMIN_PASSWORD }}
+  READONLY_EMAIL:    ${{ secrets.READONLY_EMAIL }}
+  READONLY_PASSWORD: ${{ secrets.READONLY_PASSWORD }}
+
+jobs:
+  # ── Lint ─────────────────────────────────────────────────────────────────
+
+  lint:
+    name: 🔍 Lint TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+  # ── Test Matrix ───────────────────────────────────────────────────────────
+
+  test:
+    name: 🎭 ${{ matrix.browser }} — ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run Playwright tests
+        run: |
+          npx playwright test \
+            --project=${{ matrix.browser }} \
+            --shard=${{ matrix.shard }}/4 \
+            --reporter=html,allure-playwright
+        continue-on-error: true
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results-${{ matrix.browser }}-shard${{ matrix.shard }}
+          path: |
+            test-results/
+            allure-results/
+          retention-days: 14
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-report-${{ matrix.browser }}-shard${{ matrix.shard }}
+          path: reports/html/
+          retention-days: 14
+
+  # ── API Tests ─────────────────────────────────────────────────────────────
+
+  api-tests:
+    name: 🔌 API Tests
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run API tests
+        run: npx playwright test --project=api-tests --reporter=html,allure-playwright
+
+      - name: Upload API test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-results
+          path: allure-results/
+          retention-days: 14
+
+  # ── Allure Report ─────────────────────────────────────────────────────────
+
+  allure-report:
+    name: 📊 Generate Allure Report
+    runs-on: ubuntu-latest
+    needs: [test, api-tests]
+    if: always()
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all allure results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-results-*'
+          merge-multiple: true
+          path: allure-results
+
+      - name: Download API results
+        uses: actions/download-artifact@v4
+        with:
+          name: api-test-results
+          path: allure-results
+
+      - name: Setup Java (for Allure CLI)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Allure CLI
+        run: npm install -g allure-commandline
+
+      - name: Generate Allure report
+        run: allure generate allure-results --clean -o allure-report
+
+      - name: Upload Allure report
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 30
+
+      - name: Deploy to GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: allure-report
+          destination_dir: allure-report

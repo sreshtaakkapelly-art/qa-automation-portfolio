@@ -1,0 +1,20 @@
+{
+  "name": "advanced-ui-automation-portfolio",
+  "version": "1.0.0",
+  "description": "Portfolio Project 2: Advanced UI Automation — ExpandTesting + DoTestHere",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:expand": "playwright test tests/expand-testing/",
+    "test:dotesthere": "playwright test tests/dotesthere/",
+    "test:cross-browser": "playwright test --project=chromium --project=firefox --project=webkit",
+    "test:retry": "playwright test --retries=3",
+    "trace": "playwright show-trace trace.zip",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}
